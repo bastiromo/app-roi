@@ -56,6 +56,8 @@ describe.skipIf(!URL)("API: consultas de la app", () => {
       ["account_status_history", Q.statusHistory],
       ["firms", "id,max_payouts_per_account"],
       ["payouts", "account_id,status"],
+      ["payout_documents", Q.payoutDocuments],
+      ["payout_documents", Q.payoutDocumentsGallery],
     ] as const) {
       const { error } = await db.from(table).select(cols).limit(5);
       expect(error, `${table}: ${cols}`).toBeNull();

@@ -7,6 +7,12 @@ import { SECONDARY } from "./nav";
 import { ThemeIconButton } from "./theme-switch";
 
 const ICONS: Record<string, ReactNode> = {
+  "/certificados": (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M9 13l2 2 4-4" />
+    </>
+  ),
   "/empresas": (
     <>
       <path d="M4 20V8l5-3v15M9 20V4l6 3v13M15 20V10l5 2v8M3 20h18" />

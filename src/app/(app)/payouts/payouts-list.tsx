@@ -1,5 +1,6 @@
 "use client";
 
+import { PaperclipIcon } from "@/components/certificates";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -18,6 +19,7 @@ export interface PayoutListRow {
   received: string | null;
   receivedEstimated: boolean;
   pending: string | null; // por cobrar
+  docs: number; // certificados adjuntos
 }
 
 const TONE: Record<PayoutListRow["status"], "neutral" | "credit" | "debit" | "estimate"> = {
@@ -214,6 +216,17 @@ export function PayoutsList(props: {
                     <Link href={`/payouts/${r.id}`} className="hover:underline" onClick={(ev) => selecting && ev.preventDefault()}>
                       {r.date}
                     </Link>
+                    {r.docs > 0 && (
+                      <Link
+                        href={`/payouts/${r.id}#certificados`}
+                        title={`${r.docs} ${r.docs === 1 ? "certificado" : "certificados"}`}
+                        aria-label={`Ver ${r.docs} ${r.docs === 1 ? "certificado" : "certificados"}`}
+                        className="ml-1.5 inline-flex translate-y-0.5 items-center text-ink-3 hover:text-ink"
+                        onClick={(ev) => selecting && ev.preventDefault()}
+                      >
+                        <PaperclipIcon size={14} />
+                      </Link>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     {r.account}

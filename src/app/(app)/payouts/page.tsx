@@ -43,6 +43,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
       received: r.received ? formatMoney(d(r.received.usd), "usd") : null,
       receivedEstimated: r.received?.estimated ?? false,
       pending: waiting ? formatMoney(share, "usd") : null,
+      docs: r.docs,
     };
   });
 

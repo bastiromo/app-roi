@@ -1,6 +1,7 @@
 import "server-only";
 import { d } from "@/domain/money";
 import { requireUser } from "@/lib/auth";
+import { documentCounts } from "@/lib/certificates";
 import { payoutDateFilter } from "@/lib/payout-filters";
 import { Q } from "@/lib/queries";
 
@@ -60,8 +61,9 @@ export async function listPayouts(f: { empresa?: string; estado?: string; desde?
   const { data, error } = await q.order("requested_on", { ascending: false }).order("created_at", { ascending: false }).returns<PayoutRow[]>();
   if (error) throw new Error(error.message);
   const rows = data ?? [];
-  const received = await receivedByPayout(rows.map((r) => r.id));
-  return rows.map((r) => ({ ...r, received: received.get(r.id) ?? null }));
+  const ids = rows.map((r) => r.id);
+  const [received, docs] = await Promise.all([receivedByPayout(ids), documentCounts(ids)]);
+  return rows.map((r) => ({ ...r, received: received.get(r.id) ?? null, docs: docs.get(r.id) ?? 0 }));
 }
 
 export async function getPayout(id: string) {

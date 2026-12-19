@@ -16,6 +16,7 @@ export const PRIMARY: { label: string; href: string }[] = [
 
 /** Herramientas (barra lateral flotante en computador; al final del menú en el celular). */
 export const SECONDARY: { label: string; href: string; adminOnly?: boolean }[] = [
+  { label: "Certificados", href: "/certificados" },
   { label: "Empresas", href: "/empresas" },
   { label: "Importar", href: "/importar" },
   { label: "Exportar", href: "/exportar" },

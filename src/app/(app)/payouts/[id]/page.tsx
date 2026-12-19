@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PayoutCertificates } from "@/components/certificates";
 import { PageHeader } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { payoutDocuments } from "@/lib/certificates";
 import { inputNumber } from "@/lib/format";
 import { getPayout, payoutFormOptions } from "../data";
 import { PayoutForm } from "../payout-form";
@@ -9,7 +12,7 @@ export const metadata: Metadata = { title: "Editar payout" };
 
 export default async function EditPayoutPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [found, options] = await Promise.all([getPayout(id), payoutFormOptions()]);
+  const [found, options, docs, { user }] = await Promise.all([getPayout(id), payoutFormOptions(), payoutDocuments(id), requireUser()]);
   if (!found) notFound();
   const { payout: p, receipt: r } = found;
   const estimated = !r || r.basis === "estimated";
@@ -21,6 +24,7 @@ export default async function EditPayoutPage({ params }: { params: Promise<{ id:
         title={`Payout de ${p.accounts?.label ?? "cuenta"}`}
         description={`${p.firms?.name ?? ""}. Un payout pagado no puede volver a solicitado o rechazado; si fue un error, elimínalo.`}
       />
+      <PayoutCertificates payoutId={p.id} userId={user.id} docs={docs} />
       <PayoutForm
         id={p.id}
         options={options}

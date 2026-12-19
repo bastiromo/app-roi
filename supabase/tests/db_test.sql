@@ -260,7 +260,23 @@ select pg_temp.assert(
   'auditoría guarda antes y después');
 select pg_temp.assert((select count(*) from account_status_history) = 7, 'historial de estado de cuentas');
 
+-- Certificados de pago: el dueño adjunta un archivo a su payout
+insert into storage.objects (bucket_id, name) values ('certificados', '11111111-1111-1111-1111-111111111111/a1.jpg');
+insert into payout_documents (payout_id, storage_path, file_name, mime_type, size_bytes)
+values (pg_temp.id('pay_a1'), '11111111-1111-1111-1111-111111111111/a1.jpg', 'pago.jpg', 'image/jpeg', 120000);
+select pg_temp.assert((select count(*) from payout_documents) = 1, 'adjuntar certificado a un payout propio');
+select pg_temp.must_fail(format($q$insert into payout_documents (payout_id, storage_path, file_name, mime_type, size_bytes)
+  values (%L, 'otra-carpeta/x.jpg', 'x.jpg', 'image/jpeg', 1)$q$, pg_temp.id('pay_a1')), 'certificado fuera de su carpeta');
+select pg_temp.must_fail(format($q$insert into payout_documents (payout_id, storage_path, file_name, mime_type, size_bytes)
+  values (%L, '11111111-1111-1111-1111-111111111111/y.exe', 'y.exe', 'application/x-msdownload', 1)$q$, pg_temp.id('pay_a1')), 'tipo de archivo no permitido');
+
 select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select pg_temp.assert((select count(*) from payout_documents) = 0 and (select count(*) from storage.objects) = 0,
+                      'otro usuario no ve certificados ajenos');
+select pg_temp.must_fail(format($q$insert into payout_documents (payout_id, storage_path, file_name, mime_type, size_bytes)
+  values (%L, '22222222-2222-2222-2222-222222222222/z.jpg', 'z.jpg', 'image/jpeg', 1)$q$, pg_temp.id('pay_a1')), 'adjuntar certificado a un payout ajeno');
+select pg_temp.must_fail($q$insert into storage.objects (bucket_id, name) values ('certificados', '11111111-1111-1111-1111-111111111111/intruso.jpg')$q$,
+                         'subir archivo a la carpeta de otro usuario');
 select pg_temp.assert((select count(*) from expenses) = 0 and (select count(*) from cash_flows) = 0
                       and (select count(*) from audit_log where user_id <> auth.uid()) = 0
                       and (select count(*) from firms) = 11, 'otro usuario solo ve sus propios datos (RLS)');
