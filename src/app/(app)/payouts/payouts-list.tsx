@@ -226,7 +226,7 @@ export function PayoutsList(props: {
                   <td className="num whitespace-nowrap px-4 py-3 text-right text-ink-2">{r.pct}</td>
                   <td className="num whitespace-nowrap px-4 py-3 text-right font-medium">
                     {r.received ? (
-                      <span className={r.receivedEstimated ? "est" : "text-credit"} title={r.receivedEstimated ? "Estimado" : "Monto real"}>
+                      <span className="text-credit">
                         +{r.received}
                       </span>
                     ) : r.pending ? (
@@ -263,7 +263,6 @@ export function PayoutsList(props: {
                 <td />
                 <td className="num px-4 py-3 text-right font-semibold text-credit">
                   {totals.received}
-                  {totals.estimated && <span className="block text-xs font-normal text-ink-3">incluye <span className="est">{totals.estimated}</span> estimado</span>}
                 </td>
                 <td />
               </tr>
@@ -272,7 +271,7 @@ export function PayoutsList(props: {
         </div>
       )}
       <p className="text-xs text-ink-3">
-        <span className="est">Subrayado punteado</span> = estimado (retiro × tu % − comisión). Edita el payout si conoces el monto exacto.
+        Lo recibido se calcula como retiro × tu % − comisión, salvo que hayas escrito el monto exacto.
       </p>
     </div>
   );

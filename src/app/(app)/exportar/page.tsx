@@ -36,7 +36,7 @@ export default function ExportPage() {
           Excel).
         </Option>
         <Option href="/exportar/payouts" title="Payouts para respaldo (.csv)">
-          En el formato del importador. Si el monto recibido era estimado, al reimportar se vuelve a estimar con la regla de la
+          En el formato del importador. Si el monto recibido se calculó solo, al reimportar se vuelve a calcular con la regla de la
           empresa.
         </Option>
       </ul>

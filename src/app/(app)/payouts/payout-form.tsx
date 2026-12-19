@@ -198,7 +198,7 @@ export function PayoutForm({ id, defaults, options }: { id: string | null; defau
           <div className="inline-flex rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Monto recibido">
             {(
               [
-                ["estimated", "Usar estimado"],
+                ["estimated", "Calcular solo"],
                 ["actual", "Sé el monto exacto"],
               ] as const
             ).map(([k, label]) => (
@@ -219,7 +219,7 @@ export function PayoutForm({ id, defaults, options }: { id: string | null; defau
                 value={fee}
                 onChange={(ev) => setFeeInput(ev.target.value)}
                 error={e.transfer_fee}
-                hint={firm?.transfer_fee_is_estimate ? "Valor estimado de la empresa." : "Valor confirmado de la empresa."}
+                hint="Valor de la empresa."
               />
             ) : (
               <>
@@ -255,9 +255,9 @@ export function PayoutForm({ id, defaults, options }: { id: string | null; defau
           </div>
 
           {mode === "estimated" && estimate && (
-            <p className="num rounded-lg border border-dashed border-estimate/50 px-3 py-2 text-sm text-ink-2">
-              Llegará aprox. <span className="est font-semibold">{usd.format(Number(estimate))}</span> ({amount} × {pct} % − {fee || 0} de
-              comisión). Se guardará como estimado; si después sabes el monto exacto, edítalo.
+            <p className="num rounded-lg border border-line px-3 py-2 text-sm text-ink-2">
+              Recibes <span className="font-semibold text-ink">{usd.format(Number(estimate))}</span> ({amount} × {pct} % − {fee || 0} de
+              comisión).
             </p>
           )}
         </fieldset>

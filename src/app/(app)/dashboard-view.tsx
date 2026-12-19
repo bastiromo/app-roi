@@ -68,8 +68,6 @@ export function DashboardView(props: {
   const pending = [...pendingByFirm.values()].reduce((t, v) => t.add(v), d(0));
   const perFirm = byFirm(cur, firms ?? [], pendingByFirm);
 
-  const hasEstimate = !usd.REstimated.isZero();
-  const confirmed = usd.R.sub(usd.REstimated);
   const roiDelta =
     before && usd.roiPrePct && before.roiPrePct && !usd.roiPrePct.eq(before.roiPrePct) ? usd.roiPrePct.sub(before.roiPrePct) : null;
 
@@ -78,7 +76,7 @@ export function DashboardView(props: {
     end: p.end,
     costs: n2(p.costs),
     received: n2(p.received),
-    estimated: n2(p.receivedEstimated),
+    estimated: 0, // los payouts se muestran todos igual (sin separar estimado)
     net: n2(p.net),
     cumulative: n2(p.cumulative),
   }));
@@ -156,7 +154,7 @@ export function DashboardView(props: {
               spark={<Sparkline onHero what="Acumulado" values={points.map((p) => n2(p.cumulative))} starts={starts} bucket={w.bucket} label="Beneficio acumulado" />}
               foot={
                 <span>
-                  Recibido − costos{hasEstimate && <span className="text-hero-ink-2"> · incluye estimados</span>}
+                  Recibido − costos
                 </span>
               }
             />
@@ -164,7 +162,7 @@ export function DashboardView(props: {
               delay={130}
               label={
                 <>
-                  ROI antes de impuestos{hasEstimate && <span className="text-estimate"> · estimado</span>}
+                  ROI antes de impuestos
                 </>
               }
               value={formatPct(usd.roiPrePct)}
@@ -183,7 +181,6 @@ export function DashboardView(props: {
               delay={180}
               label="Recibido"
               value={formatMoney(usd.R, "usd")}
-              estimated={hasEstimate}
               delta={pctDelta(usd.R, before?.R ?? null)}
               compare={prevText}
               spark={<Sparkline kind="bars" values={points.map((p) => n2(p.received))} starts={starts} bucket={w.bucket} label="Recibido por tramo" />}
@@ -201,14 +198,6 @@ export function DashboardView(props: {
           </div>
 
           <div className="rise space-y-1 text-xs text-ink-3" style={{ animationDelay: "260ms" }}>
-            {hasEstimate && (
-              <p>
-                Incluye <span className="num est">{formatMoney(usd.REstimated, "usd")}</span> estimados con la regla de cada empresa.{" "}
-                {confirmed.isZero()
-                  ? "Aún no registras montos reales: cuando sepas cuánto llegó en un payout, regístralo como monto real."
-                  : `Solo con montos reales: recibido ${formatMoney(confirmed, "usd")}, beneficio ${formatMoney(confirmed.sub(usd.C), "usd")}.`}
-              </p>
-            )}
             {!all && (
               <p>
                 Flujos de estas fechas. Los payouts suelen venir de cuentas compradas antes, así que el ROI de un período puede

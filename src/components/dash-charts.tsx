@@ -215,7 +215,7 @@ function Tip({ p, bucket, x, W }: { p: ChartPoint; bucket: ChartBucket; x: numbe
       <p className="mb-2 font-semibold text-ink">{label(p, bucket, true)}</p>
       <dl className="num grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-ink-2">
         <dt className="flex items-center gap-2">
-          <span className="inline-block size-2.5 rounded-sm bg-series-received" /> Recibido real
+          <span className="inline-block size-2.5 rounded-sm bg-series-received" /> Recibido
         </dt>
         <dd className="text-right text-ink">{usd.format(p.received - p.estimated)}</dd>
         {p.estimated > 0 && (
@@ -435,16 +435,13 @@ function Table({ data, bucket }: { data: ChartPoint[]; bucket: ChartBucket }) {
               <tr key={p.start} className="border-b border-line last:border-0">
                 <td className="py-1.5 pr-4">{label(p, bucket, true)}</td>
                 <td className="py-1.5 pr-4 text-right">{usd.format(p.costs)}</td>
-                <td className={`py-1.5 pr-4 text-right ${p.estimated > 0 ? "est" : ""}`}>{usd.format(p.received)}</td>
+                <td className="py-1.5 pr-4 text-right">{usd.format(p.received)}</td>
                 <td className="py-1.5 pr-4 text-right">{signed(p.net)}</td>
                 <td className="py-1.5 text-right font-medium">{signed(p.cumulative)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-ink-3">
-          <span className="est">Punteado</span> = incluye recibido estimado.
-        </p>
       </div>
     </details>
   );
