@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LinkButton, PageHeader } from "@/components/ui";
 import { d } from "@/domain/money";
+import { requireUser } from "@/lib/auth";
 import { formatDate, formatMoney, formatRate } from "@/lib/format";
 import { listPayouts, payoutFormOptions } from "./data";
 import { PayoutsList } from "./payouts-list";
@@ -9,7 +10,7 @@ export const metadata: Metadata = { title: "Payouts" };
 
 export default async function PayoutsPage({ searchParams }: { searchParams: Promise<{ empresa?: string; estado?: string; desde?: string; hasta?: string; guardado?: string }> }) {
   const sp = await searchParams;
-  const [rows, { firms }] = await Promise.all([listPayouts(sp), payoutFormOptions()]);
+  const [rows, { firms }, { user }] = await Promise.all([listPayouts(sp), payoutFormOptions(), requireUser()]);
 
   const totals = rows.reduce(
     (t, r) => {
@@ -55,6 +56,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         action={<LinkButton href="/payouts/nuevo">Registrar payout</LinkButton>}
       />
       <PayoutsList
+        userId={user.id}
         saved={Boolean(sp.guardado)}
         filter={sp}
         firms={firms.map((f) => ({ id: f.id, name: f.name }))}

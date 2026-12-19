@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -32,6 +33,113 @@ async function toJpeg(file: File, max: number, quality: number): Promise<Blob> {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("No se pudo procesar la imagen"))), "image/jpeg", quality));
 }
 
+/** Sube fotos o PDF de un payout: archivo, miniatura (fotos) y registro. Lanza un Error con un mensaje para el usuario. */
+export async function uploadCertificates(files: File[], payoutId: string, userId: string, onProgress?: (msg: string) => void) {
+  const supabase = createClient();
+  let n = 0;
+  for (const file of files) {
+    n++;
+    onProgress?.(files.length > 1 ? `Subiendo ${n} de ${files.length}…` : "Subiendo…");
+    const isPdf = file.type === "application/pdf";
+    if (!isPdf && !file.type.startsWith("image/")) throw new Error(`"${file.name}" no es una foto ni un PDF.`);
+    const base = `${userId}/${payoutId}/${crypto.randomUUID()}`;
+    let body: Blob = file;
+    let thumb: Blob | null = null;
+    if (!isPdf) {
+      try {
+        body = await toJpeg(file, 2000, 0.88);
+        thumb = await toJpeg(file, 480, 0.75);
+      } catch {
+        throw new Error(`No se pudo leer la imagen "${file.name}". Prueba con una captura o un PDF.`);
+      }
+    }
+    if (body.size > MAX_BYTES) throw new Error(`"${file.name}" pesa más de 10 MB.`);
+    const path = `${base}.${isPdf ? "pdf" : "jpg"}`;
+    const mime = isPdf ? "application/pdf" : "image/jpeg";
+    const up = await supabase.storage.from(BUCKET).upload(path, body, { contentType: mime });
+    if (up.error) throw new Error(up.error.message);
+    const thumbPath = thumb ? `${base}_mini.jpg` : null;
+    if (thumb && thumbPath) {
+      const t = await supabase.storage.from(BUCKET).upload(thumbPath, thumb, { contentType: "image/jpeg" });
+      if (t.error) throw new Error(t.error.message);
+    }
+    const name = isPdf ? file.name : file.name.replace(/\.[^.]+$/, "") + ".jpg";
+    const ins = await supabase.from("payout_documents").insert({
+      payout_id: payoutId,
+      storage_path: path,
+      thumb_path: thumbPath,
+      file_name: name.slice(0, 200),
+      mime_type: mime,
+      size_bytes: body.size,
+    });
+    if (ins.error) {
+      await supabase.storage.from(BUCKET).remove([path, ...(thumbPath ? [thumbPath] : [])]);
+      throw new Error(ins.error.message);
+    }
+  }
+}
+
+/** Botón 📎 de la lista de Payouts: adjunta sin entrar al payout; muestra cuántos hay. */
+export function AttachButton({ payoutId, userId, count, disabled }: { payoutId: string; userId: string; count: number; disabled?: boolean }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function upload(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await uploadCertificates(Array.from(files), payoutId, userId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo subir el archivo.");
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+      router.refresh();
+    }
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1" onClick={(ev) => ev.stopPropagation()}>
+      {count > 0 && (
+        <Link
+          href={`/payouts/${payoutId}#certificados`}
+          title={`Ver ${count} ${count === 1 ? "certificado" : "certificados"}`}
+          className="num inline-grid h-8 min-w-8 place-items-center rounded-full bg-credit/12 px-2 text-xs font-semibold text-credit hover:bg-credit/20"
+        >
+          {count}
+        </Link>
+      )}
+      <button
+        type="button"
+        disabled={disabled || busy}
+        onClick={() => input.current?.click()}
+        aria-label="Adjuntar certificado"
+        title={error ?? (busy ? "Subiendo…" : "Adjuntar certificado")}
+        className={`inline-grid size-8 place-items-center rounded-full transition-colors disabled:opacity-50 ${
+          error ? "text-debit hover:bg-debit/10" : "text-ink-3 hover:bg-surface-2 hover:text-ink"
+        }`}
+      >
+        {busy ? (
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" className="animate-spin" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <path d="M12 3a9 9 0 1 0 9 9" />
+          </svg>
+        ) : (
+          <PaperclipIcon size={15} />
+        )}
+      </button>
+      <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => upload(e.target.files)} />
+      {error && (
+        <span role="alert" className="sr-only">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** Adjuntar y ver los certificados de un payout. */
 export function PayoutCertificates({ payoutId, userId, docs }: { payoutId: string; userId: string; docs: CertItem[] }) {
   const router = useRouter();
@@ -43,49 +151,8 @@ export function PayoutCertificates({ payoutId, userId, docs }: { payoutId: strin
   async function upload(files: FileList | null) {
     if (!files?.length) return;
     setError(null);
-    const supabase = createClient();
-    let n = 0;
     try {
-      for (const file of Array.from(files)) {
-        n++;
-        setBusy(files.length > 1 ? `Subiendo ${n} de ${files.length}…` : "Subiendo…");
-        const isPdf = file.type === "application/pdf";
-        if (!isPdf && !file.type.startsWith("image/")) throw new Error(`"${file.name}" no es una foto ni un PDF.`);
-        const base = `${userId}/${payoutId}/${crypto.randomUUID()}`;
-        let body: Blob = file;
-        let thumb: Blob | null = null;
-        if (!isPdf) {
-          try {
-            body = await toJpeg(file, 2000, 0.88);
-            thumb = await toJpeg(file, 480, 0.75);
-          } catch {
-            throw new Error(`No se pudo leer la imagen "${file.name}". Prueba con una captura o un PDF.`);
-          }
-        }
-        if (body.size > MAX_BYTES) throw new Error(`"${file.name}" pesa más de 10 MB.`);
-        const path = `${base}.${isPdf ? "pdf" : "jpg"}`;
-        const mime = isPdf ? "application/pdf" : "image/jpeg";
-        const up = await supabase.storage.from(BUCKET).upload(path, body, { contentType: mime });
-        if (up.error) throw new Error(up.error.message);
-        const thumbPath = thumb ? `${base}_mini.jpg` : null;
-        if (thumb && thumbPath) {
-          const t = await supabase.storage.from(BUCKET).upload(thumbPath, thumb, { contentType: "image/jpeg" });
-          if (t.error) throw new Error(t.error.message);
-        }
-        const name = isPdf ? file.name : file.name.replace(/\.[^.]+$/, "") + ".jpg";
-        const ins = await supabase.from("payout_documents").insert({
-          payout_id: payoutId,
-          storage_path: path,
-          thumb_path: thumbPath,
-          file_name: name.slice(0, 200),
-          mime_type: mime,
-          size_bytes: body.size,
-        });
-        if (ins.error) {
-          await supabase.storage.from(BUCKET).remove([path, ...(thumbPath ? [thumbPath] : [])]);
-          throw new Error(ins.error.message);
-        }
-      }
+      await uploadCertificates(Array.from(files), payoutId, userId, setBusy);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo subir el archivo.");
     } finally {

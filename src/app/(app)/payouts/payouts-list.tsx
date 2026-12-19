@@ -1,6 +1,6 @@
 "use client";
 
-import { PaperclipIcon } from "@/components/certificates";
+import { AttachButton } from "@/components/certificates";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -37,6 +37,7 @@ export function PayoutsList(props: {
   filter: { empresa?: string; estado?: string; desde?: string; hasta?: string };
   totals: { gross: string; received: string; estimated: string | null; pending: string | null };
   saved: boolean;
+  userId: string;
 }) {
   const { rows, firms, filter, totals } = props;
   const router = useRouter();
@@ -167,7 +168,7 @@ export function PayoutsList(props: {
         </section>
       ) : (
         <div className="relative overflow-x-auto rounded-3xl border border-line bg-surface shadow-card">
-          <table className="w-full min-w-[54rem] text-sm">
+          <table className="w-full min-w-[58rem] text-sm">
             <thead className="text-left text-ink-2">
               <tr className="border-b border-line">
                 {selecting && (
@@ -187,6 +188,9 @@ export function PayoutsList(props: {
                 <th className="px-4 py-3 text-right font-medium">Retiro</th>
                 <th className="px-4 py-3 text-right font-medium">Tu parte</th>
                 <th className="px-4 py-3 text-right font-medium">Recibido</th>
+                <th className="w-24 px-2 py-3 text-right font-medium">
+                  <span className="sr-only">Certificado</span>
+                </th>
                 <th className="w-12 px-2 py-3">
                   <span className="sr-only">Eliminar</span>
                 </th>
@@ -216,17 +220,6 @@ export function PayoutsList(props: {
                     <Link href={`/payouts/${r.id}`} className="hover:underline" onClick={(ev) => selecting && ev.preventDefault()}>
                       {r.date}
                     </Link>
-                    {r.docs > 0 && (
-                      <Link
-                        href={`/payouts/${r.id}#certificados`}
-                        title={`${r.docs} ${r.docs === 1 ? "certificado" : "certificados"}`}
-                        aria-label={`Ver ${r.docs} ${r.docs === 1 ? "certificado" : "certificados"}`}
-                        className="ml-1.5 inline-flex translate-y-0.5 items-center text-ink-3 hover:text-ink"
-                        onClick={(ev) => selecting && ev.preventDefault()}
-                      >
-                        <PaperclipIcon size={14} />
-                      </Link>
-                    )}
                   </td>
                   <td className="px-4 py-3">
                     {r.account}
@@ -247,6 +240,9 @@ export function PayoutsList(props: {
                     ) : (
                       "—"
                     )}
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-3 text-right">
+                    <AttachButton payoutId={r.id} userId={props.userId} count={r.docs} disabled={selecting} />
                   </td>
                   <td className="px-2 py-3 text-right">
                     {!selecting && (
@@ -277,6 +273,7 @@ export function PayoutsList(props: {
                 <td className="num px-4 py-3 text-right font-semibold text-credit">
                   {totals.received}
                 </td>
+                <td />
                 <td />
               </tr>
             </tfoot>
