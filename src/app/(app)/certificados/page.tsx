@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Certificados" };
 const monthFmt = new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayFmt = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const usd = new Intl.NumberFormat("es-CL", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const usdCents = new Intl.NumberFormat("es-CL", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 
 export default async function CertificadosPage({ searchParams }: { searchParams: Promise<{ empresa?: string; ver?: string }> }) {
   const { empresa, ver } = await searchParams;
@@ -80,9 +81,17 @@ export default async function CertificadosPage({ searchParams }: { searchParams:
       ) : (
         [...groups.entries()].map(([month, items]) => (
           <section key={month} className="space-y-3">
-            <h2 className="text-sm font-semibold text-ink-2 first-letter:uppercase">
-              {monthFmt.format(new Date(`${month}-01T12:00:00Z`))} <span className="font-normal text-ink-3">· {items.length}</span>
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 className="text-sm font-semibold text-ink-2 first-letter:uppercase">
+                {monthFmt.format(new Date(`${month}-01T12:00:00Z`))}{" "}
+                <span className="font-normal text-ink-3">
+                  · {items.length} {items.length === 1 ? "certificado" : "certificados"}
+                </span>
+              </h2>
+              <span className="num rounded-full bg-credit/12 px-3 py-1 text-sm font-semibold text-credit">
+                Total {usdCents.format(items.reduce((t, x) => t + x.amount, 0))}
+              </span>
+            </div>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {items.map(({ doc, linked, date, amount }) => (
                 <li key={doc.id} className="space-y-1">
