@@ -25,8 +25,11 @@ export const Q = {
   conversions:
     "id,converted_on,from_amount::text,from_currency,to_amount::text,fee_amount::text,fee_currency,exchange_label,tx_ref,notes,ref_usd_clp::text",
   statusHistory: "phase,status,changed_at",
-  payoutDocuments: "id,payout_id,storage_path,thumb_path,file_name,mime_type,size_bytes,created_at",
+  payoutDocuments: "id,storage_path,thumb_path,file_name,mime_type,size_bytes,created_at,doc_date,doc_amount::text",
+  payoutDocumentsByPayout:
+    "id,storage_path,thumb_path,file_name,mime_type,size_bytes,created_at,doc_date,doc_amount::text,payout_document_links!inner(payout_id)",
   payoutDocumentsGallery:
-    "id,payout_id,storage_path,thumb_path,file_name,mime_type,size_bytes,created_at," +
-    "payouts!inner(paid_on,requested_on,requested_amount::text,firm_id,deleted_at,firms(name),accounts(label))",
+    "id,storage_path,thumb_path,file_name,mime_type,size_bytes,created_at,doc_date,doc_amount::text," +
+    "payout_document_links(payout_id,payouts(paid_on,requested_on,requested_amount::text,firm_id,deleted_at,firms(name),accounts(label)))",
+  payoutsForMatching: "id,firm_id,status,paid_on,requested_on,requested_amount::text,firms(name),accounts(label)",
 } as const;

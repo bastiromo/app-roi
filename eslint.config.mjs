@@ -7,6 +7,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    "public/ocr/**", // lector OCR copiado de node_modules (scripts/copy-ocr.mjs)
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

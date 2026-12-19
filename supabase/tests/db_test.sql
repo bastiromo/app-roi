@@ -262,19 +262,27 @@ select pg_temp.assert((select count(*) from account_status_history) = 7, 'histor
 
 -- Certificados de pago: el dueño adjunta un archivo a su payout
 insert into storage.objects (bucket_id, name) values ('certificados', '11111111-1111-1111-1111-111111111111/a1.jpg');
-insert into payout_documents (payout_id, storage_path, file_name, mime_type, size_bytes)
-values (pg_temp.id('pay_a1'), '11111111-1111-1111-1111-111111111111/a1.jpg', 'pago.jpg', 'image/jpeg', 120000);
-select pg_temp.assert((select count(*) from payout_documents) = 1, 'adjuntar certificado a un payout propio');
-select pg_temp.must_fail(format($q$insert into payout_documents (payout_id, storage_path, file_name, mime_type, size_bytes)
-  values (%L, 'otra-carpeta/x.jpg', 'x.jpg', 'image/jpeg', 1)$q$, pg_temp.id('pay_a1')), 'certificado fuera de su carpeta');
-select pg_temp.must_fail(format($q$insert into payout_documents (payout_id, storage_path, file_name, mime_type, size_bytes)
-  values (%L, '11111111-1111-1111-1111-111111111111/y.exe', 'y.exe', 'application/x-msdownload', 1)$q$, pg_temp.id('pay_a1')), 'tipo de archivo no permitido');
+with d as (insert into payout_documents (storage_path, file_name, mime_type, size_bytes, doc_date, doc_amount)
+  values ('11111111-1111-1111-1111-111111111111/a1.jpg', 'pago.jpg', 'image/jpeg', 120000, '2026-10-03', 1933) returning id)
+insert into ids select 'doc_a1', id from d;
+insert into payout_document_links (document_id, payout_id) values (pg_temp.id('doc_a1'), pg_temp.id('pay_a1')), (pg_temp.id('doc_a1'), pg_temp.id('pay_b1'));
+select pg_temp.assert((select count(*) from payout_document_links where document_id = pg_temp.id('doc_a1')) = 2,
+                      'un certificado cubre varios payouts');
+select pg_temp.must_fail($q$insert into payout_documents (storage_path, file_name, mime_type, size_bytes)
+  values ('otra-carpeta/x.jpg', 'x.jpg', 'image/jpeg', 1)$q$, 'certificado fuera de su carpeta');
+select pg_temp.must_fail($q$insert into payout_documents (storage_path, file_name, mime_type, size_bytes)
+  values ('11111111-1111-1111-1111-111111111111/y.exe', 'y.exe', 'application/x-msdownload', 1)$q$, 'tipo de archivo no permitido');
 
 select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
-select pg_temp.assert((select count(*) from payout_documents) = 0 and (select count(*) from storage.objects) = 0,
-                      'otro usuario no ve certificados ajenos');
-select pg_temp.must_fail(format($q$insert into payout_documents (payout_id, storage_path, file_name, mime_type, size_bytes)
-  values (%L, '22222222-2222-2222-2222-222222222222/z.jpg', 'z.jpg', 'image/jpeg', 1)$q$, pg_temp.id('pay_a1')), 'adjuntar certificado a un payout ajeno');
+select pg_temp.assert((select count(*) from payout_documents) = 0 and (select count(*) from storage.objects) = 0
+                      and (select count(*) from payout_document_links) = 0, 'otro usuario no ve certificados ajenos');
+with d as (insert into payout_documents (storage_path, file_name, mime_type, size_bytes)
+  values ('22222222-2222-2222-2222-222222222222/z.jpg', 'z.jpg', 'image/jpeg', 1) returning id)
+insert into ids select 'doc_otro', id from d;
+select pg_temp.must_fail(format($q$insert into payout_document_links (document_id, payout_id) values (%L, %L)$q$,
+  pg_temp.id('doc_otro'), pg_temp.id('pay_a1')), 'ligar su certificado a un payout ajeno');
+select pg_temp.must_fail(format($q$insert into payout_document_links (document_id, payout_id) values (%L, %L)$q$,
+  pg_temp.id('doc_a1'), pg_temp.id('pay_a1')), 'ligar un certificado ajeno');
 select pg_temp.must_fail($q$insert into storage.objects (bucket_id, name) values ('certificados', '11111111-1111-1111-1111-111111111111/intruso.jpg')$q$,
                          'subir archivo a la carpeta de otro usuario');
 select pg_temp.assert((select count(*) from expenses) = 0 and (select count(*) from cash_flows) = 0

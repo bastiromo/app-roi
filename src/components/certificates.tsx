@@ -33,6 +33,62 @@ async function toJpeg(file: File, max: number, quality: number): Promise<Blob> {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("No se pudo procesar la imagen"))), "image/jpeg", quality));
 }
 
+type Supa = ReturnType<typeof createClient>;
+
+/** Achica la foto (o deja el PDF) y la sube con su miniatura. Devuelve las rutas. */
+export async function storeFile(supabase: Supa, file: File, userId: string, folder: string) {
+  const isPdf = file.type === "application/pdf";
+  if (!isPdf && !file.type.startsWith("image/")) throw new Error(`"${file.name}" no es una foto ni un PDF.`);
+  const base = `${userId}/${folder}/${crypto.randomUUID()}`;
+  let body: Blob = file;
+  let thumb: Blob | null = null;
+  if (!isPdf) {
+    try {
+      body = await toJpeg(file, 2000, 0.88);
+      thumb = await toJpeg(file, 480, 0.75);
+    } catch {
+      throw new Error(`No se pudo leer la imagen "${file.name}". Prueba con una captura o un PDF.`);
+    }
+  }
+  if (body.size > MAX_BYTES) throw new Error(`"${file.name}" pesa más de 10 MB.`);
+  const path = `${base}.${isPdf ? "pdf" : "jpg"}`;
+  const mime = isPdf ? "application/pdf" : "image/jpeg";
+  const up = await supabase.storage.from(BUCKET).upload(path, body, { contentType: mime });
+  if (up.error) throw new Error(up.error.message);
+  const thumbPath = thumb ? `${base}_mini.jpg` : null;
+  if (thumb && thumbPath) {
+    const t = await supabase.storage.from(BUCKET).upload(thumbPath, thumb, { contentType: "image/jpeg" });
+    if (t.error) throw new Error(t.error.message);
+  }
+  const name = isPdf ? file.name : file.name.replace(/\.[^.]+$/, "") + ".jpg";
+  return { path, thumbPath, name, mime, size: body.size };
+}
+
+/** Registra el certificado y lo liga a sus payouts (si falla, borra los archivos). */
+export async function saveDocument(
+  supabase: Supa,
+  f: { path: string; thumbPath: string | null; name: string; mime: string; size: number; payoutIds: string[]; date?: string | null; amount?: number | null },
+) {
+  const files = [f.path, ...(f.thumbPath ? [f.thumbPath] : [])];
+  const ins = await supabase
+    .from("payout_documents")
+    .insert({ storage_path: f.path, thumb_path: f.thumbPath, file_name: f.name.slice(0, 200), mime_type: f.mime, size_bytes: f.size, doc_date: f.date ?? null, doc_amount: f.amount ?? null })
+    .select("id")
+    .single();
+  if (ins.error) {
+    await supabase.storage.from(BUCKET).remove(files);
+    throw new Error(ins.error.message);
+  }
+  if (f.payoutIds.length) {
+    const links = await supabase.from("payout_document_links").insert(f.payoutIds.map((payout_id) => ({ document_id: ins.data.id, payout_id })));
+    if (links.error) {
+      await supabase.from("payout_documents").delete().eq("id", ins.data.id);
+      await supabase.storage.from(BUCKET).remove(files);
+      throw new Error(links.error.message);
+    }
+  }
+}
+
 /** Sube fotos o PDF de un payout: archivo, miniatura (fotos) y registro. Lanza un Error con un mensaje para el usuario. */
 export async function uploadCertificates(files: File[], payoutId: string, userId: string, onProgress?: (msg: string) => void) {
   const supabase = createClient();
@@ -40,42 +96,8 @@ export async function uploadCertificates(files: File[], payoutId: string, userId
   for (const file of files) {
     n++;
     onProgress?.(files.length > 1 ? `Subiendo ${n} de ${files.length}…` : "Subiendo…");
-    const isPdf = file.type === "application/pdf";
-    if (!isPdf && !file.type.startsWith("image/")) throw new Error(`"${file.name}" no es una foto ni un PDF.`);
-    const base = `${userId}/${payoutId}/${crypto.randomUUID()}`;
-    let body: Blob = file;
-    let thumb: Blob | null = null;
-    if (!isPdf) {
-      try {
-        body = await toJpeg(file, 2000, 0.88);
-        thumb = await toJpeg(file, 480, 0.75);
-      } catch {
-        throw new Error(`No se pudo leer la imagen "${file.name}". Prueba con una captura o un PDF.`);
-      }
-    }
-    if (body.size > MAX_BYTES) throw new Error(`"${file.name}" pesa más de 10 MB.`);
-    const path = `${base}.${isPdf ? "pdf" : "jpg"}`;
-    const mime = isPdf ? "application/pdf" : "image/jpeg";
-    const up = await supabase.storage.from(BUCKET).upload(path, body, { contentType: mime });
-    if (up.error) throw new Error(up.error.message);
-    const thumbPath = thumb ? `${base}_mini.jpg` : null;
-    if (thumb && thumbPath) {
-      const t = await supabase.storage.from(BUCKET).upload(thumbPath, thumb, { contentType: "image/jpeg" });
-      if (t.error) throw new Error(t.error.message);
-    }
-    const name = isPdf ? file.name : file.name.replace(/\.[^.]+$/, "") + ".jpg";
-    const ins = await supabase.from("payout_documents").insert({
-      payout_id: payoutId,
-      storage_path: path,
-      thumb_path: thumbPath,
-      file_name: name.slice(0, 200),
-      mime_type: mime,
-      size_bytes: body.size,
-    });
-    if (ins.error) {
-      await supabase.storage.from(BUCKET).remove([path, ...(thumbPath ? [thumbPath] : [])]);
-      throw new Error(ins.error.message);
-    }
+    const stored = await storeFile(supabase, file, userId, payoutId);
+    await saveDocument(supabase, { ...stored, payoutIds: [payoutId] });
   }
 }
 
@@ -263,5 +285,41 @@ export function PaperclipIcon({ size = 16 }: { size?: number }) {
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20.5 11.5 12 20a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 18a2 2 0 0 1-3-3l7.5-7.5" />
     </svg>
+  );
+}
+
+/** Borrar un certificado desde la galería (dos toques). */
+export function DeleteCertButton({ id, paths }: { id: string; paths: string[] }) {
+  const router = useRouter();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!ask)
+    return (
+      <button type="button" onClick={() => setAsk(true)} className="text-ink-3 hover:text-debit">
+        Quitar
+      </button>
+    );
+  return (
+    <span className="flex gap-2">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          const supabase = createClient();
+          const del = await supabase.from("payout_documents").delete().eq("id", id);
+          if (!del.error) await supabase.storage.from(BUCKET).remove(paths);
+          setBusy(false);
+          setAsk(false);
+          router.refresh();
+        }}
+        className="font-semibold text-debit"
+      >
+        Borrar
+      </button>
+      <button type="button" onClick={() => setAsk(false)} className="text-ink-2">
+        No
+      </button>
+    </span>
   );
 }
