@@ -23,7 +23,7 @@ const USER = "11111111-1111-1111-1111-111111111111";
 function jwt(sub: string) {
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const head = b64({ alg: "HS256", typ: "JWT" });
-  const body = b64({ role: "authenticated", sub, aal: "aal2", exp: Math.floor(Date.now() / 1000) + 3600 });
+  const body = b64({ role: "authenticated", sub, aal: "aal1", exp: Math.floor(Date.now() / 1000) + 3600 });
   const sig = createHmac("sha256", SECRET).update(`${head}.${body}`).digest("base64url");
   return `${head}.${body}.${sig}`;
 }

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MobileMenu } from "@/components/mobile-menu";
 import { PillNav } from "@/components/nav";
@@ -25,14 +24,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 py-4 pl-28 pr-8">
           <HomeLogo size={34} className="gap-2.5 text-[15px]" />
           <PillNav />
-          <Link
-            href="/dispositivos"
+          <span
             title={user.email}
             aria-label={`Tu cuenta: ${user.email}`}
-            className="grid size-11 place-items-center rounded-full border border-line bg-surface text-xs font-semibold text-ink-2 shadow-card hover:text-ink"
+            className="grid size-11 place-items-center rounded-full border border-line bg-surface text-xs font-semibold text-ink-2 shadow-card"
           >
             {initials}
-          </Link>
+          </span>
         </div>
       </header>
 

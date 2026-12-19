@@ -34,7 +34,7 @@ const btn =
 /** Barra lateral flotante (computador): herramientas, modo oscuro y cerrar sesión. */
 export function SideRail({ admin, signOut }: { admin: boolean; signOut: () => Promise<void> }) {
   const path = usePathname();
-  const items = [...SECONDARY.filter((i) => !i.adminOnly || admin), { label: "Dispositivos recordados", href: "/dispositivos" }];
+  const items = SECONDARY.filter((i) => !i.adminOnly || admin);
   return (
     <aside
       aria-label="Herramientas"

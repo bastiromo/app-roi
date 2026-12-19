@@ -43,7 +43,7 @@ export default function RegisterPage() {
       // Supabase con "Confirm email" activado: la cuenta existe pero falta confirmar el correo
       return setInfo("Cuenta creada. Revisa tu correo para confirmarla y luego ingresa.");
     }
-    router.replace("/seguridad/2fa");
+    router.replace("/");
     router.refresh();
   }
 
