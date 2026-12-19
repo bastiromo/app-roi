@@ -5,7 +5,8 @@ import { Delta, Segmented } from "@/components/ui";
 import { byFirm, type FirmResult } from "@/domain/dashboard";
 import { type FlowRow, summarizeFlows } from "@/domain/flows";
 import { d, type Decimal } from "@/domain/money";
-import { bucketSeries, inWindow, type Period, PERIOD_LABEL, PERIODS, pctChange, periodWindow } from "@/domain/periods";
+import { DateRange } from "./date-range";
+import { bucketSeries, customWindow, inWindow, type Period, PERIOD_LABEL, PERIODS, pctChange, periodWindow } from "@/domain/periods";
 import { formatDate, formatMoney, formatPct } from "@/lib/format";
 
 const pctFmt = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
@@ -35,14 +36,19 @@ export function DashboardView(props: {
   activeAccounts: number;
   nowIso: string;
   period: Period;
+  desde?: string;
+  hasta?: string;
 }) {
   const { firms, payouts, activeAccounts, period } = props;
   const rows = props.rows;
   // "Hoy" en Chile, decidido por la base (no por el render)
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date(props.nowIso));
   const first = rows.reduce<string | null>((m, r) => (m === null || r.flow_date < m ? r.flow_date : m), null);
-  const w = periodWindow(period, today, first);
-  const cur = period === "todo" ? rows : inWindow(rows, w.from, w.to);
+  // Un rango de fechas elegido manda sobre Todo/12M/90D/30D
+  const custom = customWindow(props.desde, props.hasta, today, first);
+  const w = custom ?? periodWindow(period, today, first);
+  const all = !custom && period === "todo";
+  const cur = all ? rows : inWindow(rows, w.from, w.to);
   const prev = w.prevFrom && w.prevTo ? inWindow(rows, w.prevFrom, w.prevTo) : null;
 
   const usd = summarizeFlows(cur, "usd");
@@ -76,8 +82,9 @@ export function DashboardView(props: {
     net: n2(p.net),
     cumulative: n2(p.cumulative),
   }));
-  const periodText = period === "todo" ? (first ? `Desde ${formatDate(w.from)}` : "Sin movimientos") : `${formatDate(w.from)} – hoy`;
-  const prevText = period === "todo" ? "" : "vs período anterior";
+  const toText = w.to === today ? "hoy" : formatDate(w.to);
+  const periodText = all ? (first ? `Desde ${formatDate(w.from)}` : "Sin movimientos") : `${formatDate(w.from)} – ${toText}`;
+  const prevText = all ? "" : "vs período anterior";
 
   return (
     <div className="space-y-6">
@@ -123,15 +130,18 @@ export function DashboardView(props: {
           <div className="rise flex flex-wrap items-center gap-3" style={{ animationDelay: "40ms" }}>
             <Segmented
               label="Período"
-              items={PERIODS.map((p) => ({ href: p === "todo" ? "/" : `/?periodo=${p}`, label: PERIOD_LABEL[p], active: p === period }))}
+              items={PERIODS.map((p) => ({ href: p === "todo" ? "/" : `/?periodo=${p}`, label: PERIOD_LABEL[p], active: !custom && p === period }))}
             />
-            <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
-              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                <circle cx="12" cy="12" r="8.5" />
-                <path d="M12 7.5V12l3 2" />
-              </svg>
-              {periodText}
-            </span>
+            <DateRange desde={custom?.from} hasta={custom?.to} active={!!custom} label={periodText} />
+            {!custom && (
+              <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 7.5V12l3 2" />
+                </svg>
+                {periodText}
+              </span>
+            )}
           </div>
 
           {/* Indicadores */}
@@ -199,7 +209,7 @@ export function DashboardView(props: {
                   : `Solo con montos reales: recibido ${formatMoney(confirmed, "usd")}, beneficio ${formatMoney(confirmed.sub(usd.C), "usd")}.`}
               </p>
             )}
-            {period !== "todo" && (
+            {!all && (
               <p>
                 Flujos de estas fechas. Los payouts suelen venir de cuentas compradas antes, así que el ROI de un período puede
                 exagerar o castigar; la referencia es <Link href="/" className="underline">Todo</Link>.
@@ -225,7 +235,7 @@ export function DashboardView(props: {
                 data={chart}
                 bucket={w.bucket}
                 headline={formatMoney(usd.B, "usd")}
-                headlineNote={`Beneficio ${period === "todo" ? "total" : "del período"}, ${w.bucket === "day" ? "por día" : w.bucket === "week" ? "por semana" : "por mes"}, en USD`}
+                headlineNote={`Beneficio ${all ? "total" : "del período"}, ${w.bucket === "day" ? "por día" : w.bucket === "week" ? "por semana" : "por mes"}, en USD`}
                 delta={pctDelta(usd.B, before?.B ?? null)}
               />
             </section>

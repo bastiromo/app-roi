@@ -129,3 +129,27 @@ export function bucketSeries(rows: DatedFlow[], w: Window): Point[] {
 export function pctChange(cur: Decimal, prev: Decimal): Decimal | null {
   return prev.isZero() ? null : cur.sub(prev).div(prev.abs()).mul(100);
 }
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Días entre dos fechas AAAA-MM-DD, contando ambas. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
+}
+
+/**
+ * Rango elegido por el usuario (desde/hasta, inclusive). Acepta una sola punta:
+ * sin "desde" parte en el primer movimiento; sin "hasta" llega a hoy. Si vienen al revés, se ordenan.
+ * Devuelve null si ninguna fecha es válida. El período anterior es el de igual largo justo antes.
+ */
+export function customWindow(desde: string | undefined, hasta: string | undefined, today: string, firstDate: string | null): Window | null {
+  let from = desde && ISO.test(desde) ? desde : null;
+  let to = hasta && ISO.test(hasta) ? hasta : null;
+  if (!from && !to) return null;
+  from ??= firstDate && firstDate < (to ?? today) ? firstDate : (to ?? today);
+  to ??= today;
+  if (from > to) [from, to] = [to, from];
+  const n = daysBetween(from, to);
+  const bucket: Bucket = n <= 45 ? "day" : n <= 210 ? "week" : "month";
+  return { from, to, prevFrom: addDays(from, -n), prevTo: addDays(from, -1), bucket };
+}

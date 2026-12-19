@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FlowRow } from "../src/domain/flows";
 import { d } from "../src/domain/money";
-import { bucketSeries, inWindow, pctChange, periodWindow } from "../src/domain/periods";
+import { bucketSeries, customWindow, daysBetween, inWindow, pctChange, periodWindow } from "../src/domain/periods";
 
 type Row = FlowRow & { flow_date: string };
 const flow = (flow_date: string, flow_type: FlowRow["flow_type"], usd: number, is_estimated = false): Row => ({
@@ -87,5 +87,28 @@ describe("variación", () => {
     expect(pctChange(d(150), d(100))!.toString()).toBe("50");
     expect(pctChange(d(-50), d(-100))!.toString()).toBe("50");
     expect(pctChange(d(10), d(0))).toBeNull();
+  });
+});
+
+describe("rango personalizado", () => {
+  it("rango corto: por días, con el período anterior de igual largo", () => {
+    expect(customWindow("2026-11-01", "2026-11-10", "2026-12-19", null)).toEqual({
+      from: "2026-11-01", to: "2026-11-10", prevFrom: "2026-10-22", prevTo: "2026-10-31", bucket: "day",
+    });
+  });
+  it("elige semanas o meses según el largo", () => {
+    expect(customWindow("2026-09-01", "2026-11-30", "2026-12-19", null)?.bucket).toBe("week");
+    expect(customWindow("2026-01-01", "2026-12-19", "2026-12-19", null)?.bucket).toBe("month");
+  });
+  it("solo 'desde' llega a hoy; solo 'hasta' parte en el primer movimiento", () => {
+    expect(customWindow("2026-12-01", undefined, "2026-12-19", null)?.to).toBe("2026-12-19");
+    expect(customWindow(undefined, "2026-06-30", "2026-12-19", "2026-03-14")?.from).toBe("2026-03-14");
+  });
+  it("ordena fechas invertidas e ignora valores inválidos", () => {
+    expect(customWindow("2026-11-10", "2026-11-01", "2026-12-19", null)?.from).toBe("2026-11-01");
+    expect(customWindow("ayer", "", "2026-12-19", null)).toBeNull();
+  });
+  it("un solo día cuenta como 1 día", () => {
+    expect(daysBetween("2026-11-01", "2026-11-01")).toBe(1);
   });
 });

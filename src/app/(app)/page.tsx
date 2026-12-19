@@ -8,7 +8,7 @@ import { listPayouts } from "./payouts/data";
 
 export const metadata: Metadata = { title: "Resumen" };
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ periodo?: string; desde?: string; hasta?: string }> }) {
   const { supabase } = await requireUser();
   const sp = await searchParams;
   const period: Period = (PERIODS as readonly string[]).includes(sp.periodo ?? "") ? (sp.periodo as Period) : "todo";
@@ -33,6 +33,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       activeAccounts={activeAccounts ?? 0}
       nowIso={String(nowIso ?? "")}
       period={period}
+      desde={sp.desde}
+      hasta={sp.hasta}
     />
   );
 }
