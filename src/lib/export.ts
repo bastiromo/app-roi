@@ -18,7 +18,7 @@ type Db = SupabaseClient<any, any, any>;
 interface Firm { id: string; name: string; default_trader_share_pct: string; split_tier_threshold: string | null; split_tier_pct_before: string | null; default_transfer_fee: string; transfer_fee_is_estimate: boolean; is_configured: boolean; is_active: boolean; payout_rules_notes: string | null; notes: string | null }
 interface Account { id: string; firm_id: string; label: string; external_id: string | null; plan_name: string | null; nominal_size: string | null; phase: keyof typeof PHASE_LABEL; status: keyof typeof STATUS_LABEL; origin_account_id: string | null; opened_on: string | null; closed_on: string | null; notes: string | null }
 interface Expense { id: string; kind: "cost" | "refund"; status: keyof typeof EXPENSE_STATUS_LABEL; occurred_on: string; firm_id: string | null; account_id: string | null; category: string; description: string | null; amount: string; currency: "USD" | "USDT" | "USDC" | "CLP"; usd_rate: string | null; fx_usd_clp: string; fx_source: string; external_ref: string | null; tx_hash: string | null }
-interface Payout { id: string; firm_id: string; account_id: string; status: keyof typeof PAYOUT_STATUS_LABEL; requested_on: string; paid_on: string | null; requested_amount: string; trader_share_pct: string; currency: string; notes: string | null }
+interface Payout { id: string; firm_id: string; account_id: string | null; status: keyof typeof PAYOUT_STATUS_LABEL; requested_on: string; paid_on: string | null; requested_amount: string; trader_share_pct: string; currency: string; notes: string | null }
 interface Received { payout_id: string; amount_usd: string; is_estimated: boolean }
 interface ReceiptRow { payout_id: string; receipts: { basis: string; amount: string; currency: string; received_on: string; deleted_at: string | null } | null }
 
@@ -160,7 +160,7 @@ export async function buildWorkbook(db: Db, owner: string): Promise<Buffer> {
   for (const p of data.payouts) {
     const r = recv.get(p.id);
     pa.addRow({
-      req: date(p.requested_on), paid: date(p.paid_on), firm: firmName.get(p.firm_id), account: accLabel.get(p.account_id),
+      req: date(p.requested_on), paid: date(p.paid_on), firm: firmName.get(p.firm_id), account: p.account_id ? accLabel.get(p.account_id) : null,
       status: PAYOUT_STATUS_LABEL[p.status], gross: num(p.requested_amount), pct: num(p.trader_share_pct),
       share: Number(d(p.requested_amount).mul(d(p.trader_share_pct)).div(100).toFixed(2)),
       rec: r ? r.usd : null, basis: r ? (r.est ? "Estimado" : "Real") : null, notes: p.notes,
@@ -281,7 +281,7 @@ export async function payoutsCsv(db: Db): Promise<string> {
   return csv([
     ["firm", "account_external_id", "requested_on", "approved_amount", "currency", "status", "amount_received", "received_on"],
     ...payouts.map((p) => {
-      const a = acc.get(p.account_id);
+      const a = p.account_id ? acc.get(p.account_id) : undefined;
       const real = actual.get(p.id);
       return [name.get(p.firm_id), a?.external_id ?? a?.label, p.requested_on, d(p.requested_amount).toString(), p.currency, PAY_STATUS_CSV[p.status], real ? d(real.amount).toString() : null, real?.on ?? null];
     }),

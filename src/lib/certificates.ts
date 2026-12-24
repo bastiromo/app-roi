@@ -105,7 +105,7 @@ export async function payoutsForMatching() {
     id: p.id,
     date: p.paid_on ?? p.requested_on,
     gross: Number(p.requested_amount),
-    label: `${p.accounts?.label ?? "Cuenta"} · ${p.firms?.name ?? ""}`,
+    label: `${p.accounts?.label ?? "Sin cuenta"} · ${p.firms?.name ?? ""}`,
     firmId: p.firm_id,
     hasCert: withCert.has(p.id),
   }));

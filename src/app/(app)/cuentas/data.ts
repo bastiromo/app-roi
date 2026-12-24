@@ -84,7 +84,7 @@ export async function accountFormOptions() {
 export async function accountWithdrawals() {
   const { supabase } = await requireUser();
   const [{ data: payouts }, { data: firms, error: firmsError }] = await Promise.all([
-    supabase.from("payouts").select("account_id,status").is("deleted_at", null).returns<{ account_id: string; status: string }[]>(),
+    supabase.from("payouts").select("account_id,status").is("deleted_at", null).returns<{ account_id: string | null; status: string }[]>(),
     supabase.from("firms").select("id,max_payouts_per_account").returns<{ id: string; max_payouts_per_account: number | null }[]>(),
   ]);
   const maxByFirm = new Map<string, number | null>((firmsError ? [] : (firms ?? [])).map((f) => [f.id, f.max_payouts_per_account]));

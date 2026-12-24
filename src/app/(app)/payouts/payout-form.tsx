@@ -7,6 +7,7 @@ import { d } from "@/domain/money";
 import { CURRENCIES, estimateReceived, PAYOUT_STATUS_LABEL, PAYOUT_STATUSES } from "@/domain/schemas";
 import { suggestTraderShare } from "@/domain/split";
 import { emptyForm, type FormState } from "@/lib/form";
+import { submitKeeping } from "@/lib/keep-form";
 import { lookupFx } from "../gastos/actions";
 import { savePayout } from "./actions";
 
@@ -124,7 +125,7 @@ export function PayoutForm({ id, defaults, options }: { id: string | null; defau
   const estimate = amountNum && pctNum ? estimateReceived(amountNum, pctNum, feeNum) : null;
 
   return (
-    <form action={action} className="max-w-2xl space-y-8" noValidate>
+    <form onSubmit={submitKeeping(action)} className="max-w-2xl space-y-8" noValidate>
       <fieldset className="space-y-4">
         <legend className="mb-2 font-semibold">Retiro</legend>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -146,9 +147,9 @@ export function PayoutForm({ id, defaults, options }: { id: string | null; defau
               </option>
             ))}
           </Select>
-          <Select label="Cuenta" name="account_id" defaultValue={v("account_id")} error={e.account_id} disabled={!firmId}>
+          <Select label="Cuenta (opcional)" name="account_id" defaultValue={v("account_id")} error={e.account_id} disabled={!firmId}>
             <option value="">
-              {!firmId ? "Elige primero la empresa" : accounts.length ? "Elige la cuenta financiada" : "Esta empresa no tiene cuentas financiadas"}
+              {!firmId ? "Elige primero la empresa" : "Sin cuenta"}
             </option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>

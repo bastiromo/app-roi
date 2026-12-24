@@ -4,6 +4,7 @@ import { countWithdrawals, withdrawalStage } from "../src/domain/withdrawals";
 describe("retiros por cuenta", () => {
   const m = countWithdrawals([
     { account_id: "PRO014", status: "paid" },
+    { account_id: null, status: "paid" }, // sin cuenta: no cuenta para ninguna
     { account_id: "PRO016", status: "paid" },
     { account_id: "PRO016", status: "requested" },
     { account_id: "PRO016", status: "rejected" }, // no cuenta

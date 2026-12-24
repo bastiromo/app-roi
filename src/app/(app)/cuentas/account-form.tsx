@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { Button, Field, Notice, Select, TextArea } from "@/components/ui";
 import { PHASE_LABEL, PHASES, STATUS_LABEL, STATUSES } from "@/domain/schemas";
 import { emptyForm, type FormState } from "@/lib/form";
+import { submitKeeping } from "@/lib/keep-form";
 import { saveAccount } from "./actions";
 
 export interface AccountFormDefaults {
@@ -40,7 +41,7 @@ export function AccountForm({ id, defaults, options }: { id: string | null; defa
   const needsClose = status === "cerrada" || status === "perdida";
 
   return (
-    <form action={action} className="max-w-2xl space-y-8" noValidate>
+    <form onSubmit={submitKeeping(action)} className="max-w-2xl space-y-8" noValidate>
       <fieldset className="space-y-4">
         <legend className="mb-2 font-semibold">Cuenta</legend>
         <Select label="Empresa" name="firm_id" value={firmId} onChange={(ev) => setFirmId(ev.target.value)} error={e.firm_id}>

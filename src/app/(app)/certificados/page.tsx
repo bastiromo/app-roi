@@ -102,7 +102,7 @@ export default async function CertificadosPage({ searchParams }: { searchParams:
                         {amount > 0 && <span className="num block font-semibold">{usd.format(amount)}</span>}
                         {linked.length > 0 ? (
                           <>
-                            {linked[0].firms?.name} · {linked.map((p) => p.accounts?.label).join(" + ")}
+                            {[linked[0].firms?.name, linked.map((p) => p.accounts?.label).filter(Boolean).join(" + ")].filter(Boolean).join(" · ")}
                           </>
                         ) : (
                           <span className="text-amber-200">Sin payout</span>

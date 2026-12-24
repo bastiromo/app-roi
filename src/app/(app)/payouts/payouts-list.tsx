@@ -222,7 +222,7 @@ export function PayoutsList(props: {
                     </Link>
                   </td>
                   <td className="px-4 py-3">
-                    {r.account}
+                    {r.account || <span className="text-ink-3">Sin cuenta</span>}
                     <span className="block text-xs text-ink-3">{r.firm}</span>
                   </td>
                   <td className="px-4 py-3">

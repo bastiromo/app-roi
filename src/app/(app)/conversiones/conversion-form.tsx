@@ -5,6 +5,7 @@ import { Button, Field, Notice, Select } from "@/components/ui";
 import { d } from "@/domain/money";
 import { parseDecimalInput } from "@/domain/schemas";
 import type { FormState } from "@/lib/form";
+import { submitKeeping } from "@/lib/keep-form";
 import { saveConversion } from "./actions";
 
 type State = FormState & { n: number };
@@ -43,7 +44,7 @@ function Fields(props: { state: State; action: (fd: FormData) => void; pending: 
   const price = c && p && c !== "NaN" && p !== "NaN" && d(c).gt(0) ? d(p).div(d(c)) : null;
 
   return (
-    <form action={action} className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={submitKeeping(action)} className="grid gap-4 sm:grid-cols-2">
       <Field label="Fecha de la venta" name="converted_on" type="date" required defaultValue={v.converted_on ?? props.today} error={e.converted_on} />
       <Select label="Cripto vendida" name="from_currency" value={coin} onChange={(ev) => setCoin(ev.target.value)}>
         <option value="USDT">USDT</option>

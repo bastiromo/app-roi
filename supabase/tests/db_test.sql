@@ -195,6 +195,12 @@ select pg_temp.must_fail(format($q$select save_payout(null, %L, %L, 'requested',
 select pg_temp.must_fail(format($q$select save_payout(null, %L, %L, 'paid', '2026-10-22', null, 1000, 90, 0, 'USD', null,
   'none', null, null, null, null, null, null, null, null)$q$, pg_temp.id('firm_B'), pg_temp.id('acc_a2')),
   'cuenta de otra empresa');
+insert into ids select 'sp_sin', save_payout(null, pg_temp.id('firm_A'), null, 'paid', '2026-10-23', '2026-10-23',
+  1686, 90, 0, 'USD', null, 'estimated', 1487.40, 'USD', '2026-10-23', null, 950, 'dolar_observado', 30, null);
+select pg_temp.assert((select sum(c.amount_usd) from cash_flows c join receipt_allocations a on a.receipt_id = c.source_id
+                       where a.payout_id = pg_temp.id('sp_sin') and c.firm_id = pg_temp.id('firm_A') and c.account_id is null) = 1487.40,
+                      'payout sin cuenta: cuenta como recibido de su empresa');
+select pg_temp.assert((select delete_payouts(array[pg_temp.id('sp_sin')])) = 1, 'eliminar payout sin cuenta');
 select pg_temp.assert((select delete_payouts(array[pg_temp.id('sp1')])) = 1, 'eliminar payout');
 select pg_temp.assert((select count(*) from cash_flows c join receipt_allocations a on a.receipt_id = c.source_id
                        where a.payout_id = pg_temp.id('sp1')) = 0, 'su recibo deja de contar');

@@ -174,7 +174,7 @@ export async function planExpenses(supabase: Supa, lookup: FxLookupFn, rows: Exp
 
 interface PayoutPlanItem {
   firmId: string;
-  accountKey: string; // id existente o "new:<externalId>"
+  accountKey: string | null; // id existente, "new:<externalId>" o null (sin cuenta)
   row: PayoutImportRow;
   pct: string;
   receipt: { mode: "estimated" | "actual" | "none"; amount: string | null; currency: string; on: string; fee: string };
@@ -195,8 +195,8 @@ export async function planPayouts(supabase: Supa, lookup: FxLookupFn, rows: Payo
       : Promise.resolve({ data: [] as { id: string; firm_id: string; label: string; external_id: string | null }[] }),
     firmIds.length
       ? supabase.from("payouts").select("firm_id,account_id,requested_on,requested_amount::text,status").in("firm_id", firmIds).is("deleted_at", null)
-          .returns<{ firm_id: string; account_id: string; requested_on: string; requested_amount: string; status: string }[]>()
-      : Promise.resolve({ data: [] as { firm_id: string; account_id: string; requested_on: string; requested_amount: string; status: string }[] }),
+          .returns<{ firm_id: string; account_id: string | null; requested_on: string; requested_amount: string; status: string }[]>()
+      : Promise.resolve({ data: [] as { firm_id: string; account_id: string | null; requested_on: string; requested_amount: string; status: string }[] }),
   ]);
 
   const findAccount = (firmId: string, r: PayoutImportRow) =>
@@ -204,7 +204,7 @@ export async function planPayouts(supabase: Supa, lookup: FxLookupFn, rows: Payo
     (accounts ?? []).find((a) => a.firm_id === firmId && !a.external_id && a.label.toLowerCase() === r.accountLabel.toLowerCase());
 
   const key = (acc: string, date: string, amount: string) => `${acc}|${date}|${d(amount).toFixed(2)}`;
-  const existingCount = counts(existing ?? [], (p) => key(p.account_id, p.requested_on, p.requested_amount));
+  const existingCount = counts(existing ?? [], (p) => key(p.account_id ?? `${p.firm_id}:sin-cuenta`, p.requested_on, p.requested_amount));
   const usedDup = new Map<string, number>();
   // Retirado acumulado por empresa (para reglas por tramos), partiendo de lo ya registrado
   const withdrawn = new Map<string, { date: string; amount: string }[]>();
@@ -218,7 +218,7 @@ export async function planPayouts(supabase: Supa, lookup: FxLookupFn, rows: Payo
   for (const r of sorted) {
     const firm = firms.get(r.firm.toLowerCase());
     const base = {
-      line: r.line, date: r.requestedOn, firm: firm?.name ?? r.firm, who: r.accountLabel, detail: r.accountExternalId,
+      line: r.line, date: r.requestedOn, firm: firm?.name ?? r.firm, who: r.accountLabel || "Sin cuenta", detail: r.accountExternalId,
       amount: usdFmt.format(Number(r.amount)), status: STATUS_LABEL[r.status], newAccount: false, estimated: false,
     };
     if (!firm) {
@@ -229,12 +229,13 @@ export async function planPayouts(supabase: Supa, lookup: FxLookupFn, rows: Payo
       preview.push({ ...base, state: "error", note: `Configura ${firm.name} (su % y comisión) antes de importar payouts.`, usd: null });
       continue;
     }
-    const acc = findAccount(firm.id, r);
-    const accountKey = acc?.id ?? `new:${firm.id}:${r.accountExternalId}`;
-    if (!acc) newAccounts.set(`${firm.id}:${r.accountExternalId}`, r.accountLabel);
+    const noAccount = !r.accountExternalId;
+    const acc = noAccount ? undefined : findAccount(firm.id, r);
+    const accountKey = noAccount ? null : (acc?.id ?? `new:${firm.id}:${r.accountExternalId}`);
+    if (!acc && !noAccount) newAccounts.set(`${firm.id}:${r.accountExternalId}`, r.accountLabel);
 
-    if (acc) {
-      const k = key(acc.id, r.requestedOn, r.amount);
+    if (acc || noAccount) {
+      const k = key(acc?.id ?? `${firm.id}:sin-cuenta`, r.requestedOn, r.amount);
       const used = usedDup.get(k) ?? 0;
       if (used < (existingCount.get(k) ?? 0)) {
         usedDup.set(k, used + 1);
@@ -271,7 +272,7 @@ export async function planPayouts(supabase: Supa, lookup: FxLookupFn, rows: Payo
     preview.push({
       ...base,
       state: "new",
-      newAccount: !acc,
+      newAccount: !acc && !noAccount,
       estimated: receipt.mode === "estimated",
       note: receipt.mode === "estimated" ? `${plain.format(Number(pct))} % − ${plain.format(Number(fee))} de comisión` : receipt.mode === "none" ? "Por cobrar (no pagado)" : null,
       usd: receipt.amount ? usdFmt.format(Number(receipt.amount)) : null,
@@ -359,7 +360,7 @@ export async function runImport(supabase: Supa, lookup: FxLookupFn, text: string
     // 2) Payouts uno a uno (cada uno con su recibo, en su propia transacción)
     const created: string[] = [];
     for (const p of plan) {
-      const accountId = p.accountKey.startsWith("new:") ? accountIds.get(p.accountKey) : p.accountKey;
+      const accountId = p.accountKey?.startsWith("new:") ? accountIds.get(p.accountKey) : p.accountKey;
       const { data, error } = await supabase.rpc("save_payout", {
         p_id: null, p_firm_id: p.firmId, p_account_id: accountId, p_status: p.row.status,
         p_requested_on: p.row.requestedOn, p_paid_on: p.row.status === "paid" ? p.receipt.on : null,

@@ -21,7 +21,7 @@ export default async function EditPayoutPage({ params }: { params: Promise<{ id:
   return (
     <div className="space-y-8">
       <PageHeader
-        title={`Payout de ${p.accounts?.label ?? "cuenta"}`}
+        title={p.accounts ? `Payout de ${p.accounts.label}` : "Payout sin cuenta"}
         description={`${p.firms?.name ?? ""}. Un payout pagado no puede volver a solicitado o rechazado; si fue un error, elimínalo.`}
       />
       <PayoutCertificates payoutId={p.id} userId={user.id} docs={docs} />
@@ -30,7 +30,7 @@ export default async function EditPayoutPage({ params }: { params: Promise<{ id:
         options={options}
         defaults={{
           firm_id: p.firm_id,
-          account_id: p.account_id,
+          account_id: p.account_id ?? "",
           status: p.status === "draft" ? "requested" : p.status,
           requested_on: p.requested_on,
           paid_on: p.paid_on ?? "",

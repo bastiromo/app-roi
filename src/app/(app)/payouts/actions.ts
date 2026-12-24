@@ -14,7 +14,9 @@ export async function savePayout(id: string | null, _prev: FormState, form: Form
   const p = parsed.data;
 
   // Una evaluación no tiene payouts: solo cuentas financiadas o live
-  const { data: acc } = await supabase.from("accounts").select("phase").eq("id", p.account_id).maybeSingle<{ phase: string }>();
+  const { data: acc } = p.account_id
+    ? await supabase.from("accounts").select("phase").eq("id", p.account_id).maybeSingle<{ phase: string }>()
+    : { data: null };
   if (acc?.phase === "evaluacion") {
     return { errors: { account_id: "Es una cuenta de evaluación: los payouts se registran en cuentas financiadas." }, values };
   }
@@ -49,6 +51,9 @@ export async function savePayout(id: string | null, _prev: FormState, form: Form
   if (error) {
     if (error.code === "23505") return { errors: { tx_hash: "Ese hash de transacción ya está registrado." }, values };
     if (error.code === "23503") return { errors: { account_id: "La cuenta no es de la empresa elegida." }, values };
+    if (error.code === "23502" && !p.account_id) {
+      return { message: "Para guardar sin cuenta falta aplicar la última migración a Supabase.", values };
+    }
     if (error.code === "23514") return { message: error.message, values };
     return { message: dbMessage(error), values };
   }

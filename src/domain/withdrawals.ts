@@ -1,7 +1,7 @@
 /** Retiros (payouts) por cuenta financiada: cuántos van y cuántos quedan antes de "quemarla". */
 
 export interface PayoutLite {
-  account_id: string;
+  account_id: string | null; // null = payout registrado sin cuenta
   status: string; // draft | requested | approved | paid | rejected | cancelled
 }
 
@@ -10,10 +10,11 @@ export interface Withdrawals {
   inProcess: number; // solicitados o aprobados, aún sin pagar
 }
 
-/** Cuenta los retiros por cuenta. Rechazados, cancelados y borradores no cuentan. */
+/** Cuenta los retiros por cuenta. Rechazados, cancelados, borradores y payouts sin cuenta no cuentan. */
 export function countWithdrawals(payouts: PayoutLite[]): Map<string, Withdrawals> {
   const out = new Map<string, Withdrawals>();
   for (const p of payouts) {
+    if (!p.account_id) continue;
     const w = out.get(p.account_id) ?? { paid: 0, inProcess: 0 };
     if (p.status === "paid") w.paid++;
     else if (p.status === "requested" || p.status === "approved") w.inProcess++;

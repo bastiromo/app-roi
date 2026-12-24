@@ -106,6 +106,12 @@ describe("payouts", () => {
   });
   it("monto real exige cuánto llegó", () =>
     expect(payoutSchema.safeParse({ ...base, status: "paid", fx_usd_clp: "950", receipt_mode: "actual" }).success).toBe(false));
+  it("la cuenta es opcional; la empresa no", () => {
+    const r = payoutSchema.safeParse({ ...base, account_id: "", status: "requested" });
+    expect(r.success && r.data.account_id).toBeNull();
+    expect(payoutSchema.safeParse({ ...base, account_id: undefined, status: "requested" }).success).toBe(true);
+    expect(payoutSchema.safeParse({ ...base, firm_id: "", status: "requested" }).success).toBe(false);
+  });
   it("solicitado no exige dólar", () => expect(payoutSchema.safeParse({ ...base, status: "requested" }).success).toBe(true));
 });
 

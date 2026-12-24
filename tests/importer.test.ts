@@ -37,6 +37,12 @@ describe("historial real de Lucid", () => {
   });
 });
 
+it("payout sin cuenta: se acepta con la cuenta vacía", () => {
+  const p = parseImport("firm,account_external_id,requested_on,approved_amount\nLucid Trading,,2026-12-24,1686\n");
+  expect(p.errors).toEqual([]);
+  expect(p.rows[0]).toMatchObject({ accountExternalId: "", amount: "1686" });
+});
+
 describe("errores por fila", () => {
   it("detecta montos, fechas, estados y órdenes repetidas", () => {
     const p = parseImport(

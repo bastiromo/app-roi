@@ -283,7 +283,7 @@ const isoRequired = (msg: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, msg
 export const payoutSchema = z
   .object({
     firm_id: z.uuid("Elige la empresa."),
-    account_id: z.uuid("Elige la cuenta."),
+    account_id: optionalUuid, // opcional: se puede registrar solo con la empresa
     status: z.enum(PAYOUT_STATUSES),
     requested_on: isoRequired("Indica la fecha de solicitud."),
     paid_on: isoDate,

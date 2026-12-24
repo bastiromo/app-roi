@@ -6,6 +6,7 @@ import { Button, Check, Field, Notice, Select } from "@/components/ui";
 import { d } from "@/domain/money";
 import { CATEGORIES, CATEGORY_LABEL, CURRENCIES, EXPENSE_STATUS_LABEL, EXPENSE_STATUSES } from "@/domain/schemas";
 import { emptyForm, type FormState } from "@/lib/form";
+import { submitKeeping } from "@/lib/keep-form";
 import { lookupFx, saveExpense } from "./actions";
 
 export interface ExpenseFormDefaults {
@@ -77,7 +78,7 @@ export function ExpenseForm({ id, defaults, options }: { id: string | null; defa
   const stable = currency === "USDT" || currency === "USDC";
 
   return (
-    <form action={action} className="max-w-2xl space-y-8" noValidate>
+    <form onSubmit={submitKeeping(action)} className="max-w-2xl space-y-8" noValidate>
       <fieldset className="space-y-4">
         <legend className="sr-only">Tipo</legend>
         <div className="inline-flex rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Tipo de movimiento">

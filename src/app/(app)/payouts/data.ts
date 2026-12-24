@@ -8,7 +8,7 @@ import { Q } from "@/lib/queries";
 export interface PayoutRow {
   id: string;
   firm_id: string;
-  account_id: string;
+  account_id: string | null;
   status: "draft" | "requested" | "approved" | "paid" | "rejected" | "cancelled";
   requested_on: string;
   paid_on: string | null;

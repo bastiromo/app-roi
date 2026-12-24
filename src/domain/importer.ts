@@ -83,7 +83,7 @@ export interface RowFx {
 export interface PayoutImportRow {
   line: number;
   firm: string;
-  accountExternalId: string;
+  accountExternalId: string; // "" = payout sin cuenta
   accountLabel: string;
   requestedOn: string;
   amount: string;
@@ -176,7 +176,6 @@ export function parseImport(text: string): Parsed {
       const problems = [
         fx === "NaN" && "dólar en pesos (fx_usd_clp) inválido",
         !firm && "falta la empresa",
-        !ext && "falta el ID de la cuenta",
         !date && "fecha inválida",
         (!amount || amount === "NaN") && "monto inválido",
         !CURRENCIES.includes(currency) && `moneda ${currency} no soportada`,
