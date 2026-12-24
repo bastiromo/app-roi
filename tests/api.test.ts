@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ExcelJS from "exceljs";
 import { parseImport } from "../src/domain/importer";
+import { payoutRpcArgs, payoutSchema } from "../src/domain/schemas";
 import { buildWorkbook, expensesCsv, payoutsCsv } from "../src/lib/export";
 import { buildPreview, revertBatch, runImport } from "../src/lib/import";
 import { payoutDateFilter } from "../src/lib/payout-filters";
@@ -89,6 +90,19 @@ describe.skipIf(!URL)("API: consultas de la app", () => {
     expect(data!.length).toBe(2);
     expect((data![0] as unknown as { firms: { name: string } }).firms.name).toBe("Lucid Trading");
     expect((await db.from("expenses").select(Q.refundableCosts).limit(5)).error).toBeNull();
+  });
+
+  it("payouts: aprobado, sin cuenta y aún sin pagar, tal como lo envía el formulario; luego pagado", async () => {
+    const form = { firm_id: firmId, account_id: "", status: "approved", requested_on: "2026-12-24", requested_amount: "836", trader_share_pct: "100", transfer_fee: "25", notes: "" };
+    const saved = await db.rpc("save_payout", payoutRpcArgs(null, payoutSchema.parse(form)));
+    expect(saved.error).toBeNull();
+    const id = saved.data as string;
+    const paid = await db.rpc("save_payout", payoutRpcArgs(id, payoutSchema.parse({ ...form, status: "paid", paid_on: "2026-12-26", fx_usd_clp: "950" })));
+    expect(paid.error).toBeNull();
+    const row = await db.from("payouts").select("status,account_id").eq("id", id).single();
+    expect(row.data).toEqual({ status: "paid", account_id: null });
+    // Se borra del todo para no alterar los totales de las pruebas siguientes
+    expect((await db.rpc("delete_payouts", { p_ids: [id] })).error).toBeNull();
   });
 
   it("payouts: guardar con recibo estimado (RPC) y leer con empresa, cuenta y recibido", async () => {

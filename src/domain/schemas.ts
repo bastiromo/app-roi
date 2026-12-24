@@ -318,6 +318,40 @@ export function estimateReceived(requested: string, pct: string, transferFee: st
   return (v.isNegative() ? d(0) : v).toDecimalPlaces(2).toFixed(2);
 }
 
+/**
+ * Argumentos de la función save_payout. Deben ir TODOS, con null si no aplican: un undefined
+ * desaparece al enviarse como JSON y la API responde que la función no existe.
+ */
+export function payoutRpcArgs(id: string | null, p: z.output<typeof payoutSchema>) {
+  const paid = p.status === "paid";
+  const paidOn = p.paid_on ?? null;
+  const receivedOn = p.received_on ?? paidOn ?? p.requested_on;
+  const estimated = paid && p.receipt_mode === "estimated";
+  const stable = p.received_currency === "USDT" || p.received_currency === "USDC";
+  return {
+    p_id: id,
+    p_firm_id: p.firm_id,
+    p_account_id: p.account_id ?? null,
+    p_status: p.status,
+    p_requested_on: p.requested_on,
+    p_paid_on: paid ? (paidOn ?? receivedOn) : paidOn,
+    p_requested_amount: p.requested_amount,
+    p_trader_share_pct: p.trader_share_pct,
+    p_firm_fee_amount: "0",
+    p_currency: "USD",
+    p_notes: p.notes ?? null,
+    p_receipt_mode: paid ? p.receipt_mode : "none",
+    p_received_amount: estimated ? estimateReceived(p.requested_amount!, p.trader_share_pct!, p.transfer_fee ?? null) : (p.received_amount ?? null),
+    p_received_currency: estimated ? "USD" : p.received_currency,
+    p_received_on: receivedOn,
+    p_usd_rate: !estimated && stable ? (p.usd_rate ?? "1") : null,
+    p_fx_usd_clp: p.fx_usd_clp ?? null,
+    p_fx_source: p.fx_source,
+    p_processor_fee: estimated ? (p.transfer_fee ?? "0") : "0",
+    p_tx_hash: estimated ? null : (p.tx_hash ?? null),
+  };
+}
+
 /** Venta de cripto por pesos (P2P o exchange). */
 export const conversionSchema = z.object({
   converted_on: isoDate.refine((v) => v !== null, "La fecha es obligatoria."),

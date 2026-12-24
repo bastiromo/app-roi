@@ -93,7 +93,7 @@ describe("varias compras iguales", () => {
   });
 });
 
-import { estimateReceived, payoutSchema } from "../src/domain/schemas";
+import { estimateReceived, payoutRpcArgs, payoutSchema } from "../src/domain/schemas";
 
 describe("payouts", () => {
   const base = { firm_id: "0b9a2c55-6f1e-4c2b-9d0a-3f1e2a4b5c6d", account_id: "1b9a2c55-6f1e-4c2b-9d0a-3f1e2a4b5c6d", requested_on: "2026-10-22", requested_amount: "2.000", trader_share_pct: "90", transfer_fee: "25" };
@@ -111,6 +111,13 @@ describe("payouts", () => {
     expect(r.success && r.data.account_id).toBeNull();
     expect(payoutSchema.safeParse({ ...base, account_id: undefined, status: "requested" }).success).toBe(true);
     expect(payoutSchema.safeParse({ ...base, firm_id: "", status: "requested" }).success).toBe(false);
+  });
+  it.each(["requested", "approved", "paid"])("%s: manda siempre los 20 argumentos a save_payout", (status) => {
+    // Lo mínimo que envía el formulario: sin fecha de pago, hash ni cuenta
+    const p = payoutSchema.parse({ ...base, account_id: "", status, notes: "", ...(status === "paid" ? { fx_usd_clp: "950" } : {}) });
+    const args = JSON.parse(JSON.stringify(payoutRpcArgs(null, p)));
+    expect(Object.keys(args)).toHaveLength(20);
+    if (status !== "paid") expect(args).toMatchObject({ p_paid_on: null, p_tx_hash: null, p_receipt_mode: "none" });
   });
   it("solicitado no exige dólar", () => expect(payoutSchema.safeParse({ ...base, status: "requested" }).success).toBe(true));
 });
